@@ -53,6 +53,24 @@ export type ProxyRoute =
 /** A route that sends nothing through a proxy, shared because it carries no per-request state. */
 const DIRECT_ROUTE: ProxyRoute = { proxied: false }
 
+/** Optional dispatcher transport choices shared by global installation and per-request construction. */
+export interface DispatcherOptions {
+  /**
+   * Whether the dispatcher may negotiate HTTP/2. Unset keeps undici's own default; pass `false`
+   * for a caller that cannot tolerate an idle h2 session's informational `UND_ERR_INFO` error.
+   */
+  readonly allowH2?: boolean
+}
+
+/**
+ * Translate the optional policy into undici's Agent option, preserving its own default when unset.
+ * @param options - dispatcher choices.
+ * @returns the allowH2 fragment to spread into every Agent and ProxyAgent.
+ */
+function h2Options(options: DispatcherOptions): { readonly allowH2?: boolean } {
+  return options.allowH2 === undefined ? {} : { allowH2: options.allowH2 }
+}
+
 /**
  * Decide how to send one request, and hand back the transport that decision assumed.
  *
@@ -202,26 +220,33 @@ function dispatcherTimeoutOptions(
  *
  * @param policy - the policy to route by; it must proxy at least one scheme.
  * @param timeout - the body timeout to arm on every per-origin client, or `undefined` for undici's defaults.
+ * @param options - optional dispatcher overrides; `allowH2` unset keeps undici's own default.
  * @returns the dispatcher to install, owning every per-origin agent its factory created.
  */
 async function createPolicyDispatcher(
   policy: ProxyPolicy,
   timeout: DispatcherTimeout | undefined,
+  options: DispatcherOptions = {},
 ): Promise<Dispatcher> {
   const { Agent, Pool, ProxyAgent } = await import('undici')
   const timeouts = dispatcherTimeoutOptions(timeout)
+  // The HTTP/2 choice is the caller's: undici enables it by default, and a caller that cannot
+  // tolerate an idle h2 session's informational `UND_ERR_INFO` error passes `allowH2: false`
+  // instead of changing the process-wide default for every other outbound request.
+  const h2 = h2Options(options)
   // A per-origin pool that carries the bound whatever options undici hands the factory. It always
   // builds a `Pool`, never a bare `Client`: undici's own default factory reaches for a `Client` only
   // at `connections: 1`, an option this dispatcher never carries.
   const poolWithTimeout = (poolOrigin: URL | string, poolOptions: object): Pool =>
-    new Pool(poolOrigin, { ...(poolOptions as Pool.Options), ...timeouts })
+    new Pool(poolOrigin, { ...(poolOptions as Pool.Options), ...timeouts, ...h2 })
   return new Agent({
     ...timeouts,
-    factory(origin, options) {
+    ...h2,
+    factory(origin, passedOptions) {
       // undici declares this parameter as `Object`, discarding the pool options it actually passes.
       // The Agent forwards its own options here, so the timeout already rides along; merging it again
       // makes that independent of which undici version built these options.
-      const passed = { ...(options as Pool.Options), ...timeouts }
+      const passed = { ...(passedOptions as Pool.Options), ...timeouts }
       const proxy = proxyForUrl(policy, new URL(origin.toString()))
       if (proxy !== undefined) {
         // undici's `ProxyAgent` builds its inner forward pool with only the connector, dropping the
@@ -229,8 +254,8 @@ async function createPolicyDispatcher(
         // proxied path keeps undici's 300 s default — the yield gap the upstream proposal left open.
         // The factory is overridden only when a bound exists, so the unset path stays undici's own.
         return timeout === undefined
-          ? new ProxyAgent({ ...passed, uri: proxy })
-          : new ProxyAgent({ ...passed, uri: proxy, factory: poolWithTimeout })
+          ? new ProxyAgent({ ...passed, uri: proxy, ...h2 })
+          : new ProxyAgent({ ...passed, uri: proxy, ...h2, factory: poolWithTimeout })
       }
       return poolWithTimeout(origin, passed)
     },
@@ -253,11 +278,13 @@ async function createPolicyDispatcher(
  *
  * @param policy - the resolved policy to install.
  * @param timeout - the body timeout to arm on the dispatcher, or `undefined` for undici's defaults.
+ * @param options - optional dispatcher overrides; `allowH2` unset keeps undici's own default.
  * @returns a disposer restoring the previous dispatcher, policy, and environment, then closing the agent.
  */
 async function installGlobalProxy(
   policy: ProxyPolicy,
   timeout: DispatcherTimeout | undefined,
+  options: DispatcherOptions = {},
 ): Promise<() => Promise<void>> {
   const previousPolicy = active
   if (policy.source === 'none') {
@@ -282,7 +309,7 @@ async function installGlobalProxy(
       const previousInstalled = installed
       const undici = await import('undici')
       const previous = undici.getGlobalDispatcher()
-      const direct = new undici.Agent(dispatcherTimeoutOptions(timeout))
+      const direct = new undici.Agent({ ...dispatcherTimeoutOptions(timeout), ...h2Options(options) })
       undici.setGlobalDispatcher(direct)
       active = policy
       // A direct policy proxies nothing, so every route stays direct and `installed` carries no agent.
@@ -302,7 +329,7 @@ async function installGlobalProxy(
     const restoreEnv = inheritedProxyEnv === undefined ? undefined : writeProxyEnv(inheritedProxyEnv)
     const undici = await import('undici')
     const previous = undici.getGlobalDispatcher()
-    const direct = new undici.Agent(dispatcherTimeoutOptions(timeout))
+    const direct = new undici.Agent({ ...dispatcherTimeoutOptions(timeout), ...h2Options(options) })
     undici.setGlobalDispatcher(direct)
     active = policy
     installed = undefined
@@ -318,7 +345,7 @@ async function installGlobalProxy(
   const { getGlobalDispatcher, setGlobalDispatcher } = await import('undici')
   const previousDispatcher = getGlobalDispatcher()
   const previousInstalled = installed
-  const agent = await createPolicyDispatcher(policy, timeout)
+  const agent = await createPolicyDispatcher(policy, timeout, options)
   setGlobalDispatcher(agent)
   active = policy
   installed = agent
@@ -400,16 +427,47 @@ export function proxyEnvironmentForChild(): Readonly<Record<string, string | und
  *
  * @param env - the launch environment, whose own layering already prefers real variables over `.env` files.
  * @param report - receives one message per rejected value, in the order the values were considered.
+ * @param options - optional dispatcher overrides; `allowH2` unset keeps undici's own default.
  * @returns a disposer restoring the previous dispatcher, policy, and environment.
  */
 export async function installProxyFromEnvironment(
   env: EnvLookup,
   report: (message: string) => void,
+  options: DispatcherOptions = {},
 ): Promise<() => Promise<void>> {
   const { policy, diagnostics } = resolveProxyPolicy(env)
   for (const diagnostic of diagnostics) report(diagnostic.message)
   const timeout = resolveDispatcherTimeout(env, report)
-  return await installGlobalProxy(policy, timeout)
+  return await installGlobalProxy(policy, timeout, options)
+}
+
+/**
+ * Build a dispatcher for callers that need their own transport choices without replacing the
+ * process-wide dispatcher. It routes by the environment's resolved policy and arms the same
+ * `DSH_HTTP_BODY_TIMEOUT_MS` bound the global install does, so a per-call dispatcher never
+ * disagrees with the launcher on either.
+ *
+ * The caller owns the dispatcher and closes it once its last request finishes; one dispatcher
+ * shared across a caller's requests keeps its connection pools.
+ *
+ * @param env - the launch environment the policy resolves from.
+ * @param options - optional dispatcher overrides; `allowH2: false` pins the transport to HTTP/1.1.
+ * @returns a dispatcher the caller closes.
+ */
+export async function createRouteDispatcher(
+  env: EnvLookup,
+  options: DispatcherOptions = {},
+): Promise<Dispatcher> {
+  const { policy } = resolveProxyPolicy(env)
+  // The launcher's install already reported an unusable value read from this same environment.
+  const timeout = resolveDispatcherTimeout(env, () => undefined)
+  const dispatcher = policy.source === 'none'
+    ? await (async () => {
+      const { Agent } = await import('undici')
+      return new Agent({ ...dispatcherTimeoutOptions(timeout), ...h2Options(options) })
+    })()
+    : await createPolicyDispatcher(policy, timeout, options)
+  return dispatcher
 }
 
 /**

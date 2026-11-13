@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-experimental-tool-follow-up-task",
   "description": "Model tools that suggest follow-up tasks the user can start as new sessions",
-  "version": "0.2.2-rc.1",
+  "version": "0.2.2-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -70,6 +70,6 @@
   "dependencies": {
     "@deepseek-ai/dsh-experimental-client-ui-follow-up-task": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
-    "zod": "4.4.3"
+    "zod": "4.6.6"
   }
 }

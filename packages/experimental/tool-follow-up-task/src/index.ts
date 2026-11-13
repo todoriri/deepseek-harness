@@ -16,7 +16,7 @@ import { delegationDepthOf } from '@deepseek-ai/dsh-subagent'
 import type {} from '@deepseek-ai/dsh-session-projection'
 // Type-only: resolves the required ctx.systemPrompt service declaration.
 import type {} from '@deepseek-ai/dsh-system-prompt'
-import { followUpTasksProjection, SUGGEST_TOOL_NAME } from './projection.ts'
+import { followUpTasksProjection, SUGGEST_TOOL_NAME, type FollowUpTasksState } from './projection.ts'
 import type { FollowUpTaskDismissedMeta, FollowUpTaskSuggestedMeta } from './contract.ts'
 
 export type * from './contract.ts'
@@ -109,7 +109,7 @@ function unknownTaskRefusal(taskId: string): string {
  * @param config - deployment's per-turn suggestion limit.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  const projection = await ctx.sessionProjections.register(followUpTasksProjection)
+  const projection = await ctx.sessionProjections.register<'followUpTasks', FollowUpTasksState>(followUpTasksProjection)
   ctx.systemPrompt.section({
     name: 'tool:follow-up-task',
     order: ctx.systemPrompt.getSectionOrder('TOOL_FOLLOW_UP_TASK'),
