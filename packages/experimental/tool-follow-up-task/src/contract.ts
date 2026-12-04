@@ -6,7 +6,7 @@
  * @module @deepseek-ai/dsh-experimental-tool-follow-up-task/contract
  */
 
-import type { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 /**

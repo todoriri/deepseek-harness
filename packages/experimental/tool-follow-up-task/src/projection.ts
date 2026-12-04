@@ -9,7 +9,7 @@ import { z as zod } from 'zod'
 import type { ZodType } from 'zod'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 // Type-only: resolves the `tool/ptc-dispatch*` Session event declarations.
-import type {} from '@deepseek-ai/dsh-tool-executor-ptc/types'
+import type {} from '@deepseek-ai/dsh-tool-registry-ptc/types'
 import type { FollowUpTaskSuggestedMeta } from './contract.ts'
 
 /**

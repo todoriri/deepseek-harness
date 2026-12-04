@@ -13,7 +13,8 @@ import { watch } from 'chokidar'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import z from '@deepseek-ai/schemastery'
-import { FileSystem, FsError, FsTargetKey, FsVersion } from '@deepseek-ai/dsh-fs'
+import { FileSystem, FsError, type FsTargetKey, type FsVersion } from '@deepseek-ai/dsh-fs'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import type {
   FsDeleteOutcome,
   FsMoveOutcome,
@@ -24,6 +25,7 @@ import type {
   FsPathInfo,
   FsTarget,
   FsWriteIntent,
+  FsWriteBytesOutcome,
   FsWriteOutcome,
 } from '@deepseek-ai/dsh-fs'
 import {
@@ -91,7 +93,7 @@ export const MAX_DIFF_BASIS_BYTES = Math.min(
 async function pinReadTarget(target: FsTarget, signal?: AbortSignal): Promise<{ target: LocalTarget; close: () => Promise<void> }> {
   const handle = await openVerifiedFile({ displayPath: target.displayPath, targetKey: target.targetKey }, signal)
   return {
-    target: { displayPath: target.displayPath, targetKey: FsTargetKey(descriptorPath(handle.fd)) },
+    target: { displayPath: target.displayPath, targetKey: brandString<FsTargetKey>(descriptorPath(handle.fd)) },
     close: () => handle.close(),
   }
 }
@@ -410,6 +412,24 @@ export class LocalFileSystem extends FileSystem {
     })
   }
 
+  override async writeBytes(
+    target: FsTarget,
+    data: Uint8Array,
+    expected?: FsWriteIntent,
+    signal?: AbortSignal,
+  ): Promise<FsWriteBytesOutcome> {
+    return this.withLock(target.targetKey, async () => {
+      const existing = await this.writeTarget(target, expected)
+      await writeFileAtomic(target.targetKey, data, existing?.mode, signal, this.internals,
+        { displayPath: target.displayPath, createIfAbsent: expected?.kind === 'createIfAbsent' })
+      const after = await probe(target.targetKey)
+      return {
+        operation: existing ? 'update' : 'create',
+        version: this.versionAfterWrite(after, target),
+      }
+    })
+  }
+
   override async editText(
     target: FsTarget,
     edit: FsEditRequest,
@@ -586,7 +606,7 @@ export class LocalFileSystem extends FileSystem {
    * concurrent unlink between rename and stat; fall back to a sentinel version. */
   private versionAfterWrite(after: { version: FsVersion } | null, target: FsTarget): FsVersion {
     if (after) return after.version
-    return FsVersion(`missing:${target.targetKey}`)
+    return brandString<FsVersion>(`missing:${target.targetKey}`)
   }
 }
 

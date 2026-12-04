@@ -9,7 +9,8 @@ import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import type { TurnLocation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { en as commonEn } from '@deepseek-ai/dsh-client-locale/src/locales/en.ts'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
-import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { FollowUpTaskSuggestedMeta } from '@deepseek-ai/dsh-experimental-tool-follow-up-task/contract'
 import type { FollowUpTaskNodeState } from '../src/client/definition.ts'
@@ -36,7 +37,7 @@ interface SetupOptions {
 function suggested(overrides: Partial<FollowUpTaskSuggestedMeta> = {}): FollowUpTaskSuggestedMeta {
   return {
     type: 'follow-up-task.suggested',
-    taskId: ToolCallId('call-1'),
+    taskId: brandString<ToolCallId>('call-1'),
     sessionId: SessionId('session-1'),
     title: 'Fix the stale README example',
     summary: 'The README example is out of date.',
@@ -227,8 +228,8 @@ describe('FollowUpTaskCards', () => {
   })
 
   it('renders several tasks in suggestion order', () => {
-    const first = suggested({ taskId: ToolCallId('call-1'), title: 'First task' })
-    const second = suggested({ taskId: ToolCallId('call-2'), title: 'Second task' })
+    const first = suggested({ taskId: brandString<ToolCallId>('call-1'), title: 'First task' })
+    const second = suggested({ taskId: brandString<ToolCallId>('call-2'), title: 'Second task' })
     const { props } = setup({ tasks: [taskNode(first), taskNode(second, true)] })
     const view = render(<FollowUpTaskCards {...props} />)
     const cards = [...view.container.querySelectorAll('[data-follow-up-task-card]')]

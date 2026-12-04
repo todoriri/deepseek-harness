@@ -1,6 +1,6 @@
 /** `followUpTask` namespace dictionaries (follow-up task card and transcript row copy). */
 
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
@@ -33,7 +33,7 @@ export const zh = {
 /** The follow-up task namespace key union. */
 export type FollowUpTaskKey = keyof typeof zh
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Follow-up task card and transcript row copy. */
     followUpTask: FollowUpTaskKey

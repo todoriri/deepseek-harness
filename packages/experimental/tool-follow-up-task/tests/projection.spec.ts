@@ -49,7 +49,7 @@ async function services(): Promise<Context> {
 /** Create a Session with an idle root Agent. */
 async function rootSession(ctx: Context): Promise<Session> {
   const session = ctx.sessions.create()
-  await ctx.agents.register({ id: session.id, session, status: 'idle', ctx } as Agent)
+  await ctx.agents.register({ id: session.id, options: {}, session, status: 'idle', ctx } as Agent)
   return session
 }
 

@@ -1,6 +1,7 @@
 /** Follow-up task presentation records read from logged native and PTC tool results. */
 
-import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { FollowUpTaskDismissedMeta, FollowUpTaskMeta, FollowUpTaskSuggestedMeta } from '@deepseek-ai/dsh-experimental-tool-follow-up-task/contract'
 
@@ -37,7 +38,7 @@ function suggestedMetaOf(meta: Record<string, unknown>): FollowUpTaskSuggestedMe
     || summary === undefined || prompt === undefined) return undefined
   return {
     type: 'follow-up-task.suggested',
-    taskId: ToolCallId(taskId),
+    taskId: brandString<ToolCallId>(taskId),
     sessionId: SessionId(sessionId),
     title,
     summary,
@@ -53,7 +54,7 @@ function suggestedMetaOf(meta: Record<string, unknown>): FollowUpTaskSuggestedMe
 function dismissedMetaOf(meta: Record<string, unknown>): FollowUpTaskDismissedMeta | undefined {
   const taskId = textOf(meta.taskId)
   if (taskId === undefined) return undefined
-  return { type: 'follow-up-task.dismissed', taskId: ToolCallId(taskId) }
+  return { type: 'follow-up-task.dismissed', taskId: brandString<ToolCallId>(taskId) }
 }
 
 /**

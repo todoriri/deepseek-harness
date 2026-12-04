@@ -18,10 +18,13 @@
       "path": "../../core/session"
     },
     {
+      "path": "../../core/agent"
+    },
+    {
       "path": "../../core/tools"
     },
     {
-      "path": "../../core/tool-executor-ptc"
+      "path": "../../core/tool-registry-ptc"
     },
     {
       "path": "../../core/system-prompt"

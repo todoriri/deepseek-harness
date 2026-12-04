@@ -19,7 +19,8 @@ import { ConversationEventRegistry } from '@deepseek-ai/dsh-client-ui-conversati
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { FollowUpTaskSuggestedMeta } from '@deepseek-ai/dsh-experimental-tool-follow-up-task/contract'
 import { FollowUpTaskCards, type FollowUpTaskCardsInjected } from '../src/client/FollowUpTaskCards.tsx'
@@ -70,7 +71,7 @@ function workspace(workspaceId: WorkspaceId, sessionIds: readonly SessionId[]): 
 function suggested(overrides: Partial<FollowUpTaskSuggestedMeta> = {}): FollowUpTaskSuggestedMeta {
   return {
     type: 'follow-up-task.suggested',
-    taskId: ToolCallId('call-1'),
+    taskId: brandString<ToolCallId>('call-1'),
     sessionId: SessionId('session-reserved'),
     title: 'Fix the stale README example',
     summary: 'The README example is out of date.',

@@ -17,6 +17,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import type { Config } from '../src/index.ts'
@@ -83,6 +84,7 @@ export async function harness(options: HarnessOptions = {}): Promise<Bench> {
   await ctx.plugin(SessionStore)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(SessionProjectionRegistry)
   const config: Config = { maxSuggestionsPerTurn: options.maxSuggestionsPerTurn ?? 3 }
@@ -92,31 +94,23 @@ export async function harness(options: HarnessOptions = {}): Promise<Bench> {
   return { ctx, session, agent, fiber }
 }
 
-/** Model selection the step admission resolves against in these specs. */
-export const TEST_MODEL_SELECTION = { provider: 'test', model: 'test' } as const
-
 /**
- * Resolve one Agent's step admission through the real `ctx.tools.resolve` path.
+ * List the tools one Agent's model steps declare, from the selected native root.
  * @param bench - booted Host bench.
  * @param agent - the Agent preparing the step.
  * @returns the tool names that Agent's step may call.
  */
-export async function admittedTools(bench: Bench, agent: Agent = bench.agent): Promise<ReadonlySet<string>> {
-  const toolSet = await bench.ctx.tools.resolve({ agent, modelSelection: TEST_MODEL_SELECTION, signal: new AbortController().signal })
-  try {
-    return new Set(toolSet.view(agent).keys())
-  } finally {
-    toolSet.dispose()
-  }
+export function admittedTools(bench: Bench, agent: Agent = bench.agent): ReadonlySet<string> {
+  return new Set(bench.ctx.tools.getAll(agent).map(tool => tool.name))
 }
 
 /**
- * Execute one tool call through the step admission and the runtime.
+ * Execute one tool call through the selected root's lookup and the runtime.
  * @param bench - booted Host bench.
  * @param name - registered tool name.
  * @param callId - call identity used for the per-turn position and the result.
  * @param args - model-supplied arguments.
- * @param agent - calling Agent; `null` dispatches without one and without a tool set.
+ * @param agent - calling Agent; `null` dispatches without one through the unscoped view.
  * @returns the normalized execution result.
  */
 export async function executeCall(
@@ -128,12 +122,7 @@ export async function executeCall(
 ): Promise<ToolExecutionResult> {
   const signal = new AbortController().signal
   if (agent === null) return executeToolFixture(bench.ctx, { callId, name, arguments: args, signal })
-  const toolSet = await bench.ctx.tools.resolve({ agent, modelSelection: TEST_MODEL_SELECTION, signal })
-  try {
-    return await executeToolFixture(bench.ctx, { callId, name, arguments: args, signal, agent, toolSet })
-  } finally {
-    toolSet.dispose()
-  }
+  return executeToolFixture(bench.ctx, { callId, name, arguments: args, signal, agent })
 }
 
 /** The registered suggest-tool name, re-exported for the specs. */

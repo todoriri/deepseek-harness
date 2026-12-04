@@ -127,9 +127,9 @@ describe('suggest_follow_up_task', () => {
 
   it('admits a top-level Agent and hides the tool from a delegated subagent', async () => {
     const top = await harness()
-    expect((await admittedTools(top)).has(SUGGEST_TOOL_NAME)).toBe(true)
+    expect(admittedTools(top).has(SUGGEST_TOOL_NAME)).toBe(true)
     const child = await harness({ agentOptions: { subagentDepth: 1 } })
-    expect((await admittedTools(child)).has(SUGGEST_TOOL_NAME)).toBe(false)
+    expect(admittedTools(child).has(SUGGEST_TOOL_NAME)).toBe(false)
   })
 
   it('rejects a delegated subagent call as an unknown tool', async () => {

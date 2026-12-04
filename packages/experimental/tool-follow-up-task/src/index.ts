@@ -8,7 +8,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { defineTool, type ToolActivationContext } from '@deepseek-ai/dsh-tools'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { delegationDepthOf } from '@deepseek-ai/dsh-subagent'
@@ -24,7 +26,7 @@ export type * from './contract.ts'
 /** Cordis plugin name. */
 export const name = 'tool-follow-up-task'
 /** Services required to register the follow-up task tools. */
-export const inject = ['tools', 'sessionProjections', 'systemPrompt']
+export const inject = ['agents', 'tools', 'sessionProjections', 'systemPrompt']
 
 /** Deployment configuration of the follow-up task tools. */
 export interface Config {
@@ -59,19 +61,21 @@ const AGENTLESS_REFUSAL = 'suggest_follow_up_task requires a calling agent.'
 /** Refusal when the dismiss call has no owning Agent. */
 const DISMISS_AGENTLESS_REFUSAL = 'dismiss_follow_up_task requires a calling agent.'
 
-/**
- * Decide whether a step of `agent` may call either follow-up task tool. A
- * delegated subagent never sees the declarations, so it cannot waste a call on
- * a refusal; the prompt section follows the same admitted tool set.
- * @param context - preparing Agent, captured model selection, and cancellation.
- * @returns whether the preparing Agent is the top-level Agent.
- */
-function admitsTopLevelAgent({ agent }: ToolActivationContext): boolean {
-  return delegationDepthOf(agent) === 0
-}
+/** Name of the tool that withdraws an earlier suggestion. */
+const DISMISS_TOOL_NAME = 'dismiss_follow_up_task'
 
-/** Registration options shared by both tools: top-level Agents only. */
-const TOP_LEVEL_ONLY = { when: admitsTopLevelAgent }
+/** Both follow-up task tools, which a top-level Agent sees together. */
+const TOOL_NAMES = [SUGGEST_TOOL_NAME, DISMISS_TOOL_NAME]
+
+/**
+ * The follow-up task tools one Agent sees. A delegated subagent sees neither
+ * declaration, so it cannot waste a call on a refusal.
+ * @param agent - the Agent whose tool set is decided.
+ * @returns both tool names for the top-level Agent, otherwise none.
+ */
+function toolNamesFor(agent: Agent): readonly string[] {
+  return delegationDepthOf(agent) === 0 ? TOOL_NAMES : []
+}
 
 /**
  * Refusal text for one empty task field.
@@ -102,10 +106,10 @@ function unknownTaskRefusal(taskId: string): string {
 
 /**
  * Register the follow-up task tools, their prompt section, and the
- * `followUpTasks` projection in the mounting scope. Both tools are admitted
- * only to a top-level Agent; the section renders only where the step's tool set
- * admits the suggest tool.
- * @param ctx - tool, system-prompt, and session-projection registry scope.
+ * `followUpTasks` projection in the mounting scope. Both tools are added only
+ * to top-level Agents; the section renders only where the viewing scope's
+ * selected root resolves the suggest tool.
+ * @param ctx - Agent, tool, system-prompt, and session-projection registry scope.
  * @param config - deployment's per-turn suggestion limit.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
@@ -113,9 +117,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   ctx.systemPrompt.section({
     name: 'tool:follow-up-task',
     order: ctx.systemPrompt.getSectionOrder('TOOL_FOLLOW_UP_TASK'),
-    text: ({ scope, toolSet }) => ctx.tools.get(SUGGEST_TOOL_NAME, scope, toolSet) === undefined ? '' : PROMPT_SECTION,
+    text: ({ scope }) => ctx.tools.get(SUGGEST_TOOL_NAME, scope) === undefined ? '' : PROMPT_SECTION,
   })
-  ctx.tools.register(defineTool({
+  const tools = new AgentToolRegistry()
+  const sync = (agent: Agent): void => { tools.set(agent, toolNamesFor(agent)) }
+  ctx.on('agent/created', ({ agent }) => { sync(agent) })
+  ctx.effect(() => tools.register(defineTool({
     name: SUGGEST_TOOL_NAME,
     description: DESCRIPTION,
     parameters: {
@@ -163,9 +170,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       }
       return Promise.resolve({ taskId: exec.callId, sessionId: SessionId(`session-${randomUUID()}`) })
     },
-  }), TOP_LEVEL_ONLY)
-  ctx.tools.register(defineTool({
-    name: 'dismiss_follow_up_task',
+  })), 'tool-follow-up-task.suggest_follow_up_task')
+  ctx.effect(() => tools.register(defineTool({
+    name: DISMISS_TOOL_NAME,
     description: DISMISS_DESCRIPTION,
     parameters: {
       taskId: { type: 'string', required: true, description: TASK_ID_DESCRIPTION },
@@ -195,5 +202,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       if (!state.suggested.includes(args.taskId)) throw new Error(unknownTaskRefusal(args.taskId))
       return Promise.resolve({ taskId: args.taskId })
     },
-  }), TOP_LEVEL_ONLY)
+  })), 'tool-follow-up-task.dismiss_follow_up_task')
+  // Including after registration lets a name conflict fail this plugin at load.
+  ctx.tools.include(tools)
+  // Agents created before this plugin loaded receive no creation event.
+  for (const agent of ctx.agents.list()) sync(agent)
 }

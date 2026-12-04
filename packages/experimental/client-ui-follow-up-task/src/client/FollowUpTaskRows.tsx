@@ -1,9 +1,9 @@
 /** Transcript rows for the follow-up task suggestion and withdrawal tools. */
 
 import type { ReactNode } from 'react'
-import { DisclosureRow, IconNewChatOutlineRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
+import { DisclosureRow, IconNewChatOutlineRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolArgs, ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
 import css from './FollowUpTaskRows.module.css'
 

@@ -22,6 +22,7 @@ import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as ToolFollowUpTask from '../src/index.ts'
@@ -95,6 +96,7 @@ async function boot(options: BootOptions = {}): Promise<Context> {
     "- name: 'cordis:@deepseek-ai/dsh-session-projection'",
     "- name: 'cordis:@deepseek-ai/dsh-system-prompt'",
     "- name: 'cordis:@deepseek-ai/dsh-tools'",
+    "- name: 'cordis:@deepseek-ai/dsh-tool-registry-native'",
     '',
   ].join('\n'))
   const patches = [
@@ -117,6 +119,7 @@ async function boot(options: BootOptions = {}): Promise<Context> {
     ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
     ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
     ['@deepseek-ai/dsh-tools', ToolRuntime],
+    ['@deepseek-ai/dsh-tool-registry-native', NativeToolRegistry],
     [TOOL_PACKAGE, ToolFollowUpTask],
     [CLIENT_PACKAGE, clientModule],
   ])
@@ -155,7 +158,7 @@ async function createAgent(ctx: Context): Promise<Agent> {
   return value
 }
 
-/** Execute one tool call through the step admission and the composed runtime. */
+/** Execute one tool call through the selected root's lookup and the composed runtime. */
 async function executeCall(
   ctx: Context,
   agent: Agent,
@@ -164,25 +167,19 @@ async function executeCall(
   args: Record<string, unknown>,
 ): Promise<ToolExecutionResult> {
   const signal = new AbortController().signal
-  const toolSet = await ctx.tools.resolve({ agent, modelSelection: { provider: 'test', model: 'test' }, signal })
-  try {
-    return await executeToolFixture(ctx, {
-      name,
-      callId: ToolCallId(callId),
-      arguments: args,
-      signal,
-      agent,
-      toolSet,
-    })
-  } finally {
-    toolSet.dispose()
-  }
+  return executeToolFixture(ctx, {
+    name,
+    callId: ToolCallId(callId),
+    arguments: args,
+    signal,
+    agent,
+  })
 }
 
 describe('follow-up task tools through real Loader composition', () => {
   it('mounts both tools and loads the client card package host half', async () => {
     const ctx = await boot()
-    expect(ctx.tools.schemas().map(schema => schema.name))
+    expect(ctx.tools.getAll().map(tool => tool.name))
       .toEqual(expect.arrayContaining([SUGGEST_TOOL_NAME, DISMISS_TOOL_NAME]))
     const clientEntry = [...ctx.loader.entries()]
       .find(entry => entry.options.id === 'client-ui-follow-up-task')
