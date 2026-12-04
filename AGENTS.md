@@ -192,4 +192,4 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 ## Subagent delegation
 
-Delegate read-heavy exploration to an Explore subagent that returns only the conclusion. Keep at most one subagent active at a time; a child never delegates further.
+Delegate read-heavy exploration to an Explore subagent that returns only the conclusion. Keep at most one subagent active; a child never delegates further.

@@ -9,7 +9,7 @@ English | [中文](guide.zh.md)
 
 ## Change
 
-`@deepseek-ai/dsh-client-store` installed a value read from `localStorage` without checking it. A value written by another Client version, another tab, or manual editing reached readers with whatever type it had. Persistence now takes [`PersistOptions<T>`](../../../../packages/client/store/src/contract.ts): a `name` and a required `parse(value: unknown): T | undefined`. The store installs only what `parse` returns; when `parse` returns undefined, the store keeps the initial state and logs the key to the console. The stored text stays until the next state change overwrites it.
+`@deepseek-ai/dsh-client-store` installed a value read from `localStorage` without checking it. A value written by another Client version, another tab, or manual editing reached readers with whatever type it had. Persistence now takes [`PersistOptions<T>`](../../../../packages/client/store/src/client/contract.ts): a `name` and a required `parse(value: unknown): T | undefined`. The store installs only what `parse` returns; when `parse` returns undefined, the store keeps the initial state and logs the key to the console. The stored text stays until the next state change overwrites it.
 
 This affects Client plugins that call `createSnapshotStore(init, { persist: { name } })` or `defineStore({ init, persist: '<key>', actions })`. Code that does not persist is unchanged, and the stored JSON format and keys are unchanged.
 

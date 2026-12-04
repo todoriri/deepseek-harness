@@ -9,7 +9,7 @@ description: "持久化的 Client store 需要必填的 parse 函数，defineSto
 
 ## 变更
 
-`@deepseek-ai/dsh-client-store` 过去直接装入从 `localStorage` 读出的值，不做检查。其他 Client 版本、其他标签页或手工编辑写入的值，会带着原有类型到达读取方。现在持久化接收 [`PersistOptions<T>`](../../../../packages/client/store/src/contract.ts)：一个 `name` 和必填的 `parse(value: unknown): T | undefined`。store 只装入 `parse` 返回的值；`parse` 返回 undefined 时，store 保留初始状态，并在控制台记录该键。已存文本保留到下一次状态变更将其覆盖。
+`@deepseek-ai/dsh-client-store` 过去直接装入从 `localStorage` 读出的值，不做检查。其他 Client 版本、其他标签页或手工编辑写入的值，会带着原有类型到达读取方。现在持久化接收 [`PersistOptions<T>`](../../../../packages/client/store/src/client/contract.ts)：一个 `name` 和必填的 `parse(value: unknown): T | undefined`。store 只装入 `parse` 返回的值；`parse` 返回 undefined 时，store 保留初始状态，并在控制台记录该键。已存文本保留到下一次状态变更将其覆盖。
 
 这会影响调用 `createSnapshotStore(init, { persist: { name } })` 或 `defineStore({ init, persist: '<key>', actions })` 的 Client 插件。不做持久化的代码不受影响，已存 JSON 的格式与键也不变。
 

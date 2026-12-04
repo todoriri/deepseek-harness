@@ -796,6 +796,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type PendingSubmissionRetirement = {\n    readonly reason: \'observed\';\n    readonly attachments: readonly (ImageAttachmentRef | FileAttachmentRef)[];\n} | {\n    readonly reason: \'failed\';\n};',
   },
   {
+    name: 'PersistOptions',
+    declaration: 'export interface PersistOptions<T> {\n    readonly name: string;\n    readonly parse: (value: unknown) => T | undefined;\n}',
+  },
+  {
     name: 'ProjectionsBaseline',
     declaration: 'export interface ProjectionsBaseline {\n    asOfSeq: SessionSeqCursor;\n    values: Readonly<Record<string, unknown>>;\n}',
   },
