@@ -151,6 +151,23 @@ describe.runIf(FD_PINNING_AVAILABLE)('dir-fd-pinned writes', () => {
     expect(await readFile(join(dir, 'a', 'b', 'c.txt'), 'utf8')).toBe('nested\n')
   })
 
+  it('writes bytes through the pinned parent, creating missing intermediates', async () => {
+    const target = await fs.resolve(join(dir, 'bin', 'nested', 'b.dat'))
+    const outcome = await fs.writeBytes(target, Uint8Array.of(1, 2, 3), { kind: 'createIfAbsent' })
+    expect(outcome.operation).toBe('create')
+    expect([...await readFile(join(dir, 'bin', 'nested', 'b.dat'))]).toEqual([1, 2, 3])
+  })
+
+  it('refuses a byte write whose destination directory became a symlink after resolution, and lands nothing outside', async () => {
+    await mkdir(join(dir, 'd'))
+    const target = await fs.resolve(join(dir, 'd', 'b.dat'))
+    await rename(join(dir, 'd'), join(dir, 'd-real'))
+    await symlink(outside, join(dir, 'd'))
+    await expect(fs.writeBytes(target, Uint8Array.of(7))).rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
+    expect(existsSync(join(outside, 'b.dat'))).toBe(false)
+    expect(existsSync(join(dir, 'd-real', 'b.dat'))).toBe(false)
+  })
+
   it('edits through the pinned destination on a stable path', async () => {
     const path = join(dir, 'edit.txt')
     await writeFile(path, 'original\n')

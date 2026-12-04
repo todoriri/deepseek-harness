@@ -146,7 +146,8 @@ export class LocalFileSystem extends FileSystem {
    * resolution fails the open instead of redirecting it. Every mutation pins its
    * target directory the same way (creating missing intermediates relative to the
    * pinned parent): `writeText`, `editText` and `patchText` read their
-   * before-content and stage/publish through the descriptor; `deleteFile` reads
+   * before-content and stage/publish through the descriptor; `writeBytes`
+   * stages/publishes through it; `deleteFile` reads
    * its before-content and unlinks through it; `moveFile` pins BOTH the source and
    * destination directory, reads the source and destination before-content
    * through them, stages/publishes the destination through the destination
@@ -420,12 +421,18 @@ export class LocalFileSystem extends FileSystem {
   ): Promise<FsWriteBytesOutcome> {
     return this.withLock(target.targetKey, async () => {
       const existing = await this.writeTarget(target, expected)
-      await writeFileAtomic(target.targetKey, data, existing?.mode, signal, this.internals,
-        { displayPath: target.displayPath, createIfAbsent: expected?.kind === 'createIfAbsent' })
-      const after = await probe(target.targetKey)
-      return {
-        operation: existing ? 'update' : 'create',
-        version: this.versionAfterWrite(after, target),
+      const pinned = await this.pinnedParent(target, signal)
+      const writePath = this.pinnedChildPath(target, pinned)
+      try {
+        await writeFileAtomic(writePath, data, existing?.mode, signal, this.internals,
+          { displayPath: target.displayPath, createIfAbsent: expected?.kind === 'createIfAbsent' })
+        const after = await probe(writePath)
+        return {
+          operation: existing ? 'update' : 'create',
+          version: this.versionAfterWrite(after, target),
+        }
+      } finally {
+        await pinned?.close()
       }
     })
   }
