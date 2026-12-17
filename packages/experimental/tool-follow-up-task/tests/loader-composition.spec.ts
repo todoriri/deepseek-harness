@@ -15,10 +15,11 @@ import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, checkpointRowsOf, createLiveSession, unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
@@ -92,7 +93,8 @@ async function boot(options: BootOptions = {}): Promise<Context> {
   const configPath = join(root, 'cordis.yml')
   await writeFile(configPath, [
     "- name: 'cordis:@deepseek-ai/dsh-agent'",
-    "- name: 'cordis:@deepseek-ai/dsh-session'",
+    "- name: 'cordis:@deepseek-ai/dsh-agent-loop-testkit/memory-session-data'",
+    "- name: 'cordis:@deepseek-ai/dsh-session-store'",
     "- name: 'cordis:@deepseek-ai/dsh-session-projection'",
     "- name: 'cordis:@deepseek-ai/dsh-system-prompt'",
     "- name: 'cordis:@deepseek-ai/dsh-tools'",
@@ -115,7 +117,8 @@ async function boot(options: BootOptions = {}): Promise<Context> {
   const clientModule = await clientHostHalf()
   const modules = new Map<string, unknown>([
     ['@deepseek-ai/dsh-agent', AgentRegistry],
-    ['@deepseek-ai/dsh-session', SessionStore],
+    ['@deepseek-ai/dsh-agent-loop-testkit/memory-session-data', MemorySessionDataService],
+    ['@deepseek-ai/dsh-session-store', SessionStore],
     ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
     ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
     ['@deepseek-ai/dsh-tools', ToolRuntime],
@@ -137,7 +140,7 @@ async function boot(options: BootOptions = {}): Promise<Context> {
 async function createAgent(ctx: Context): Promise<Agent> {
   const scope = ctx.plugin(() => {})
   const id = SessionId('follow-up-task-loader-agent')
-  const session = ctx.sessions.create(id)
+  const session = await createLiveSession(ctx, { id })
   const value: Agent = {
     id,
     options: {},
@@ -213,13 +216,14 @@ describe('follow-up task tools through real Loader composition', () => {
   it('unregisters both tools and the projection when the tool row disposes', async () => {
     const ctx = await boot()
     const agent = await createAgent(ctx)
-    expect(ctx.sessionProjections.checkpoint(agent.session)).toHaveProperty('followUpTasks')
+    expect(checkpointRowsOf(ctx, agent.session)).toHaveProperty('followUpTasks')
     const entry = [...ctx.loader.entries()]
       .find(candidate => candidate.options.id === 'tool-follow-up-task')
     expect(entry?.fiber).toBeDefined()
     await entry!.fiber!.dispose()
     expect(ctx.tools.get(SUGGEST_TOOL_NAME)).toBeUndefined()
     expect(ctx.tools.get(DISMISS_TOOL_NAME)).toBeUndefined()
-    expect(ctx.sessionProjections.checkpoint(ctx.sessions.create())).not.toHaveProperty('followUpTasks')
+    const fresh = await createLiveSession(ctx, { id: SessionId('follow-up-task-loader-after-unload') })
+    expect(checkpointRowsOf(ctx, fresh)).not.toHaveProperty('followUpTasks')
   })
 })

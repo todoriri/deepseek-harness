@@ -18,7 +18,7 @@
     { "path": "../../client/ui-renderer" },
     { "path": "../../client/ui-session" },
     { "path": "../../client/ui-slots" },
-    { "path": "../../client/ui-tool" },
+    { "path": "../../client/ui-tool/tsconfig.client.json" },
     { "path": "../../client/ui-workspace/tsconfig.client.json" },
     { "path": "../../core/session" },
     { "path": "../../llm/llm" },

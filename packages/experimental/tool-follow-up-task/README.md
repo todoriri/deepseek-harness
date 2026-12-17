@@ -153,7 +153,7 @@ Unchanged tool schemas retain their existing prefix. Calls append after prior hi
 - **PTC dismissal race** — inside one `run_code` program, a dismiss that immediately follows its suggest can be refused as unknown because PTC appends `tool/ptc-dispatch` only after the sub-call resolves; a dismiss in a later step succeeds.
 - **Same Workspace and checkout** — worktree isolation is deferred: the task starts in the source Session's Workspace and reuses its checkout, and the user cannot choose a directory.
 - **Top-level agents only** — a delegated subagent receives neither tool nor the timing section; it must report the follow-up to its parent Agent.
-- **Not shipped with dsh** — the bundle is not an official optional bundle, so the installation does not carry it and the Plugin Manager offers no switch for it until a profile installs the package. The installation may depend on an experimental package only when `OPTIONAL_BUNDLES` names it ([rationale](../../../.agents/notes/implemented/process/2026-09-15-shipped-optional-bundles.md)), and admission requires an approved official icon.
+- **Not shipped with dsh** — the bundle is not an official optional bundle, so the installation does not carry it and the Plugin Manager offers no switch for it until a profile installs the package. The installation may depend on an experimental package only when `OPTIONAL_BUNDLES` names it ([rationale](../../../.agents/notes/archived/process/2026-09-15-shipped-optional-bundles.md)), and admission requires an approved official icon.
 
 <a id="dev-note"></a>
 ### Dev Note

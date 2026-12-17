@@ -153,7 +153,7 @@ Agent 可见该工具期间，schema 为每次请求带来固定成本。每次�
 - **PTC 撤回竞态**——在同一个 `run_code` 程序中，紧跟在 suggest 之后的 dismiss 可能因未知而被拒绝，因为 PTC 只有在子调用完成后才追加 `tool/ptc-dispatch`；在后续步骤中撤回会成功。
 - **相同 Workspace 与检出目录**——工作树隔离已延期：任务在源 Session 的 Workspace 中启动并复用其检出目录，用户无法选择目录。
 - **仅限顶层 Agent**——委派的 subagent 既不会收到这两个工具，也不会收到计时提示段；它必须向父 Agent 报告该后续工作。
-- **不随 dsh 提供**——该 bundle 不是官方可选 bundle，因此安装不携带它，在 profile 安装本包之前 Plugin Manager 也不为它提供开关。只有 `OPTIONAL_BUNDLES` 列出的实验包才能成为安装的依赖（[理由](../../../.agents/notes/implemented/process/2026-09-15-shipped-optional-bundles.zh.md)），而收录需要经过批准的官方图标。
+- **不随 dsh 提供**——该 bundle 不是官方可选 bundle，因此安装不携带它，在 profile 安装本包之前 Plugin Manager 也不为它提供开关。只有 `OPTIONAL_BUNDLES` 列出的实验包才能成为安装的依赖（[理由](../../../.agents/notes/archived/process/2026-09-15-shipped-optional-bundles.md)），而收录需要经过批准的官方图标。
 
 <a id="dev-note"></a>
 ### 开发备注

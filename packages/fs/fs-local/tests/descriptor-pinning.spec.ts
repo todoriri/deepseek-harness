@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { parsePatch } from '@deepseek-ai/dsh-fs-patch'
 import { LocalFileSystem, FD_PINNING_AVAILABLE } from '@deepseek-ai/dsh-fs-local'
+import { pinnedFileOperation } from '../src/pinning.ts'
 
 /** One update hunk replacing `old` with `new` at the file's first line. */
 function hunks(old = 'old', replacement = 'new') {
@@ -114,6 +115,12 @@ describe.runIf(FD_PINNING_AVAILABLE)('descriptor-verified reads', () => {
 })
 
 describe.runIf(FD_PINNING_AVAILABLE)('dir-fd-pinned writes', () => {
+  it('refuses a write whose signal is already aborted before pinning, creating nothing', async () => {
+    const target = await fs.resolve(join(dir, 'new', 'aborted.txt'))
+    await expect(fs.writeText(target, 'x', undefined, AbortSignal.abort())).rejects.toMatchObject({ code: 'FS_ABORTED' })
+    expect(existsSync(join(dir, 'new'))).toBe(false)
+  })
+
   it('refuses a write whose destination directory became a symlink after resolution, and lands nothing outside', async () => {
     await mkdir(join(dir, 'd'))
     // `w` does not exist yet: the resolved key is dir/d/w.
@@ -325,5 +332,14 @@ describe.runIf(FD_PINNING_AVAILABLE)('dir-fd-pinned moves', () => {
     await expect(fs.moveFile(await fs.resolve(source), destination, {})).rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
     expect(await readFile(source, 'utf8')).toBe('keep\n')
     expect(await readFile(join(outside, 'd.txt'), 'utf8')).toBe('SECRET\n')
+  })
+})
+
+describe.runIf(FD_PINNING_AVAILABLE)('pinned operation routing', () => {
+  it('runs a decoding step, which opens no file, unchanged', async () => {
+    const step = await pinnedFileOperation({
+      op: 'text', bytes: Buffer.from('plain'), tail: new Uint8Array(0), offset: 0, final: true, display: 'stream',
+    })
+    expect(step.text).toBe('plain')
   })
 })

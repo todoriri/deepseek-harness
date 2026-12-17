@@ -82,12 +82,12 @@ afterEach(async () => {
 })
 
 describe.runIf(FD_PINNING_AVAILABLE)('verified file opens under injected faults', () => {
-  it('surfaces a read open refusal other than not-found or a symlink unchanged', async () => {
+  it('reports a read open refusal other than not-found or a symlink as a permission failure', async () => {
     const path = join(dir, 'locked.txt')
     await writeFile(path, 'content\n')
     const target = await fs.resolve(path)
     faults.open = at => at === target.targetKey ? errno('EACCES') : undefined
-    await expect(fs.readText(target)).rejects.toMatchObject({ code: 'EACCES' })
+    await expect(fs.readText(target)).rejects.toMatchObject({ code: 'FS_PERMISSION_DENIED' })
   })
 
   it('drops only the diff basis when the overwritten file disappears after the preflight', async () => {
@@ -108,12 +108,12 @@ describe.runIf(FD_PINNING_AVAILABLE)('verified file opens under injected faults'
     expect(await readFile(path, 'utf8')).toBe('after\n')
   })
 
-  it('surfaces an edit open refusal other than not-found or a symlink unchanged', async () => {
+  it('reports an edit open refusal other than not-found or a symlink as a permission failure', async () => {
     const path = join(dir, 'edit.txt')
     await writeFile(path, 'original\n')
     faults.open = at => throughDescriptor(at, 'edit.txt') ? errno('EACCES') : undefined
     await expect(fs.editText(await fs.resolve(path), { oldString: 'original', newString: 'x', replaceAll: false }))
-      .rejects.toMatchObject({ code: 'EACCES' })
+      .rejects.toMatchObject({ code: 'FS_PERMISSION_DENIED' })
   })
 
   it('refuses an edit whose opened file is not the pinned directory’s child', async () => {
@@ -129,10 +129,10 @@ describe.runIf(FD_PINNING_AVAILABLE)('verified file opens under injected faults'
 })
 
 describe.runIf(FD_PINNING_AVAILABLE)('intermediate directory creation under injected faults', () => {
-  it('surfaces a mkdir refusal and creates nothing', async () => {
+  it('reports a mkdir refusal as a permission failure and creates nothing', async () => {
     faults.mkdir = (at, create) => throughDescriptor(at, 'denied') ? Promise.reject(errno('EACCES')) : create()
     await expect(fs.writeText(await fs.resolve(join(dir, 'denied', 'f.txt')), 'x', { kind: 'createIfAbsent' }))
-      .rejects.toMatchObject({ code: 'EACCES' })
+      .rejects.toMatchObject({ code: 'FS_PERMISSION_DENIED' })
     expect(existsSync(join(dir, 'denied'))).toBe(false)
   })
 
@@ -146,10 +146,10 @@ describe.runIf(FD_PINNING_AVAILABLE)('intermediate directory creation under inje
     expect(await readFile(join(dir, 'raced', 'f.txt'), 'utf8')).toBe('raced\n')
   })
 
-  it('surfaces a created directory’s open refusal other than a symlink unchanged', async () => {
+  it('reports a created directory’s open refusal other than a symlink as a permission failure', async () => {
     faults.open = at => throughDescriptor(at, 'unreadable') ? errno('EACCES') : undefined
     await expect(fs.writeText(await fs.resolve(join(dir, 'unreadable', 'f.txt')), 'x', { kind: 'createIfAbsent' }))
-      .rejects.toMatchObject({ code: 'EACCES' })
+      .rejects.toMatchObject({ code: 'FS_PERMISSION_DENIED' })
   })
 
   it('refuses a created directory whose descriptor is not the expected child', async () => {
@@ -163,11 +163,11 @@ describe.runIf(FD_PINNING_AVAILABLE)('intermediate directory creation under inje
 describe.runIf(FD_PINNING_AVAILABLE)('pinned patch, delete and move opens under injected faults', () => {
   const PATCH = [{ lineNumber: 3, oldLines: ['old'], newLines: ['new'], isEndOfFile: false }]
 
-  it('surfaces a patch open refusal other than not-found or a symlink unchanged', async () => {
+  it('reports a patch open refusal other than not-found or a symlink as a permission failure', async () => {
     const path = join(dir, 'patch.txt')
     await writeFile(path, 'old\n')
     faults.open = at => throughDescriptor(at, 'patch.txt') ? errno('EACCES') : undefined
-    await expect(fs.patchText(await fs.resolve(path), PATCH)).rejects.toMatchObject({ code: 'EACCES' })
+    await expect(fs.patchText(await fs.resolve(path), PATCH)).rejects.toMatchObject({ code: 'FS_PERMISSION_DENIED' })
     expect(await readFile(path, 'utf8')).toBe('old\n')
   })
 
@@ -203,14 +203,14 @@ describe.runIf(FD_PINNING_AVAILABLE)('pinned patch, delete and move opens under 
     expect(existsSync(path)).toBe(false)
   })
 
-  it('surfaces a move source open refusal unchanged and leaves both files', async () => {
+  it('reports a move source open refusal as a permission failure and leaves both files', async () => {
     const source = join(dir, 'src.txt')
     await writeFile(source, 'old\n')
     const destination = join(dir, 'dst.txt')
     await writeFile(destination, 'previous\n')
     faults.open = at => throughDescriptor(at, 'src.txt') ? errno('EACCES') : undefined
     await expect(fs.moveFile(await fs.resolve(source), await fs.resolve(destination), {}))
-      .rejects.toMatchObject({ code: 'EACCES' })
+      .rejects.toMatchObject({ code: 'FS_PERMISSION_DENIED' })
     expect(await readFile(source, 'utf8')).toBe('old\n')
     expect(await readFile(destination, 'utf8')).toBe('previous\n')
   })

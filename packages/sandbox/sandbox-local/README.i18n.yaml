@@ -24,8 +24,8 @@
   en: d43156eca4cf72b0
   zh: 39c69098e9cbb676
 /deepseek-ai-dsh-sandbox-local/use-this-package/confined-execution-and-enforcement:
-  en: 7282c9ec77fd6f01
-  zh: 606626777763ad72
+  en: 01ce6bf628fb869f
+  zh: 1631345a5928007b
 /deepseek-ai-dsh-sandbox-local/use-this-package/network-hardening:
   en: 9d540a5130882a36
   zh: 86c5d458fd243ba2
@@ -45,14 +45,14 @@
   en: c0ae2198d0e6f7ca
   zh: 62a59527eb88ab73
 /deepseek-ai-dsh-sandbox-local/understand-the-implementation/denial-and-runner-failure-dialects:
-  en: 62adfc9229c656cc
-  zh: 11b1534b6d61e5de
+  en: da452073b01260e5
+  zh: a0c9164ad3766aac
 /deepseek-ai-dsh-sandbox-local/understand-the-implementation/source-map:
-  en: 215bb6bac514b8b4
-  zh: 41e7777eea10a480
+  en: bc9e899e5ff9f6e6
+  zh: ef7efedbec131cb9
 /deepseek-ai-dsh-sandbox-local/further-exploration:
-  en: 4f8490b57aa528bc
-  zh: 4b3930cbb4f00303
+  en: 4edfcf3b49882ff3
+  zh: d4747f7012d93706
 /deepseek-ai-dsh-sandbox-local/model-experience:
   en: 40d918676086c7fe
   zh: d36023a60b28fd58
@@ -60,11 +60,11 @@
   en: e290ccc9b3c92c08
   zh: 469589ac12cdadab
 /deepseek-ai-dsh-sandbox-local/known-limitations-and-deferred-work:
-  en: 3205981f6a32d57c
-  zh: e4bce87dbed58b51
+  en: ba883e3ec57d484f
+  zh: d63eeba0c7dc98bd
 /deepseek-ai-dsh-sandbox-local/known-limitations-and-deferred-work/dev-note:
-  en: cc273320f6a1beaf
-  zh: 5c57a312ddc50651
+  en: 620ffac670e74f75
+  zh: 34ec391f8636389f
 /deepseek-ai-dsh-sandbox-local/known-limitations-and-deferred-work/dev-note/future-environment-coherent-groups:
   en: 30806aba33067e06
   zh: 5c417e89d32a8eac

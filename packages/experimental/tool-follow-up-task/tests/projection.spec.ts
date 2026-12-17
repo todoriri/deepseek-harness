@@ -10,8 +10,10 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { MemorySessionDataService, checkpointRowsOf, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId, createToolResultMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import type { Session } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -38,6 +40,7 @@ async function harness(): Promise<Bench> {
 /** Boot the services the projection and this package's plugin require. */
 async function services(): Promise<Context> {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
@@ -46,9 +49,11 @@ async function services(): Promise<Context> {
   return ctx
 }
 
+let sessionCount = 0
+
 /** Create a Session with an idle root Agent. */
 async function rootSession(ctx: Context): Promise<Session> {
-  const session = ctx.sessions.create()
+  const session = await createLiveSession(ctx, { id: SessionId(`follow-up-task-root-${String(sessionCount++)}`) })
   await ctx.agents.register({ id: session.id, options: {}, session, status: 'idle', ctx } as Agent)
   return session
 }
@@ -246,10 +251,10 @@ describe('followUpTasks projection provider', () => {
     const ctx = await services()
     const session = await rootSession(ctx)
     startTurn(session)
-    expect(ctx.sessionProjections.checkpoint(session)).not.toHaveProperty('followUpTasks')
+    expect(checkpointRowsOf(ctx, session)).not.toHaveProperty('followUpTasks')
     const fiber = await ctx.plugin(FollowUpTasks)
-    expect(ctx.sessionProjections.checkpoint(session).followUpTasks?.val).toEqual({ openTurnCalls: [], suggested: [] })
+    expect(checkpointRowsOf(ctx, session).followUpTasks?.val).toEqual({ openTurnCalls: [], suggested: [] })
     await fiber.dispose()
-    expect(ctx.sessionProjections.checkpoint(await rootSession(ctx))).not.toHaveProperty('followUpTasks')
+    expect(checkpointRowsOf(ctx, await rootSession(ctx))).not.toHaveProperty('followUpTasks')
   })
 })

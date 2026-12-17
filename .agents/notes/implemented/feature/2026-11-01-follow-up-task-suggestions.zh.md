@@ -86,8 +86,8 @@ Web 包只从该模块导入类型，并把元数据视为不可信的持久数�
 
 ## 相关
 
-- [Client 从原始 Session 工具事件派生展示](../architecture/2026-08-23-client-derived-tool-presentation.zh.md)保留 `output.presentationMeta` 与持久 `tool/result.data.meta` 作为执行结果事实的通道，这些卡片消费该通道。
-- [Client Conversation 业务节点组装](../architecture/2026-08-09-client-conversation-node-assembly.zh.md)拥有本卡片使用的 Conversation 定义机制。
+- [Client 从原始 Session 工具事件派生展示](../../archived/architecture/2026-08-23-client-derived-tool-presentation.md)保留 `output.presentationMeta` 与持久 `tool/result.data.meta` 作为执行结果事实的通道，这些卡片消费该通道。
+- [Client Conversation 业务节点组装](../../archived/architecture/2026-08-09-client-conversation-node-assembly.md)拥有本卡片使用的 Conversation 定义机制。
 - [Chat 分组树交换](../architecture/2026-10-11-chat-group-tree-exchanges.zh.md)决定内置节点（包括 `turn-tail`）的放置位置，这些卡片在那里注册。
-- [初始草稿内容与结构化引用恢复](../architecture/2026-09-30-structured-draft-initialization.zh.md)拥有填充新 Session composer 的 `startSession` 提示词选项。
-- [空白 Session 复用的写入者获取](../architecture/2026-09-17-process-local-blank-sessions.zh.md)拥有 **打开草稿** 背后的具名空白 Session 复用。
+- [初始草稿内容与结构化引用恢复](../../archived/architecture/2026-09-30-structured-draft-initialization.md)拥有填充新 Session composer 的 `startSession` 提示词选项。
+- [空白 Session 复用的写入者获取](../../archived/architecture/2026-09-17-process-local-blank-sessions.md)拥有 **打开草稿** 背后的具名空白 Session 复用。

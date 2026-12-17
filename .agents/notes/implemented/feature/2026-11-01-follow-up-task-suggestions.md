@@ -86,8 +86,8 @@ Known limitations:
 
 ## Related
 
-- [Client-derived tool presentation](../architecture/2026-08-23-client-derived-tool-presentation.md) retains `output.presentationMeta` and durable `tool/result.data.meta` as the channel for execution-result facts, which these cards consume.
-- [Client Conversation business-node assembly](../architecture/2026-08-09-client-conversation-node-assembly.md) owns the Conversation definition mechanism this card uses.
+- [Client-derived tool presentation](../../archived/architecture/2026-08-23-client-derived-tool-presentation.md) retains `output.presentationMeta` and durable `tool/result.data.meta` as the channel for execution-result facts, which these cards consume.
+- [Client Conversation business-node assembly](../../archived/architecture/2026-08-09-client-conversation-node-assembly.md) owns the Conversation definition mechanism this card uses.
 - [Chat group tree exchanges](../architecture/2026-10-11-chat-group-tree-exchanges.md) places built-in nodes, including `turn-tail`, where these cards register.
-- [Initial draft content and structured reference restoration](../architecture/2026-09-30-structured-draft-initialization.md) owns the `startSession` prompt options that fill the new Session's composer.
-- [Writer acquisition for blank Session reuse](../architecture/2026-09-17-process-local-blank-sessions.md) owns the named blank Session reuse behind **Open draft**.
+- [Initial draft content and structured reference restoration](../../archived/architecture/2026-09-30-structured-draft-initialization.md) owns the `startSession` prompt options that fill the new Session's composer.
+- [Writer acquisition for blank Session reuse](../../archived/architecture/2026-09-17-process-local-blank-sessions.md) owns the named blank Session reuse behind **Open draft**.

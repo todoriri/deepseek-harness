@@ -8,12 +8,13 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Fiber } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent'
-import { unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createLiveSession, unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { Scope } from '@deepseek-ai/dsh-scope'
-import SessionStore from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
@@ -81,6 +82,7 @@ async function stubAgent(ctx: Context, session: Session, options: AgentOptions):
  */
 export async function harness(options: HarnessOptions = {}): Promise<Bench> {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
@@ -89,7 +91,7 @@ export async function harness(options: HarnessOptions = {}): Promise<Bench> {
   await ctx.plugin(SessionProjectionRegistry)
   const config: Config = { maxSuggestionsPerTurn: options.maxSuggestionsPerTurn ?? 3 }
   const fiber = await ctx.plugin(ToolFollowUpTask, config)
-  const session = ctx.sessions.create()
+  const session = await createLiveSession(ctx, { id: SessionId('follow-up-task-bench') })
   const agent = await stubAgent(ctx, session, options.agentOptions ?? {})
   return { ctx, session, agent, fiber }
 }

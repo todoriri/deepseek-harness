@@ -6,7 +6,9 @@
  */
 
 import { describe, expect, it } from 'vitest'
+import { checkpointRowsOf, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { ToolExecutionResult, ToolExecutionToken, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { Config } from '../src/index.ts'
 import { admittedTools, executeCall, harness, SUGGEST_TOOL_NAME } from './harness.ts'
@@ -193,6 +195,7 @@ describe('suggest_follow_up_task', () => {
     expect(bench.ctx.tools.get(SUGGEST_TOOL_NAME, bench.agent)).toBeDefined()
     await bench.fiber.dispose()
     expect(bench.ctx.tools.get(SUGGEST_TOOL_NAME, bench.agent)).toBeUndefined()
-    expect(bench.ctx.sessionProjections.checkpoint(bench.ctx.sessions.create())).not.toHaveProperty('followUpTasks')
+    const fresh = await createLiveSession(bench.ctx, { id: SessionId('follow-up-task-after-unload') })
+    expect(checkpointRowsOf(bench.ctx, fresh)).not.toHaveProperty('followUpTasks')
   })
 })

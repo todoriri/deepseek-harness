@@ -1,5 +1,8 @@
 /**
- * Internal platform-profile builders for the local sandbox provider.
+ * Internal bwrap, Landlock, and Seatbelt profile builders for the local
+ * sandbox provider. The bwrap builder adds the provider's deployment hardening
+ * to the base mounts of `@deepseek-ai/dsh-util-bwrap`, which supplies the
+ * shared bwrap diagnostics.
  *
  * @module @deepseek-ai/dsh-sandbox-local/profiles
  */
