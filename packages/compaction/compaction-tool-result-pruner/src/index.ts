@@ -16,7 +16,6 @@ import type {} from '@deepseek-ai/dsh-token-meter'
 import { codePointLength, DEFAULTS, PRUNE_MARKER, resolveConfig } from './config.ts'
 import type {
   PrunedEntry,
-  PruneEstimate,
   PruneResult,
   ResolvedConfig,
   ToolResultPruneConfig,
@@ -25,7 +24,6 @@ import type {
 export { codePointLength, DEFAULTS, PRUNE_MARKER, resolveConfig } from './config.ts'
 export type {
   PrunedEntry,
-  PruneEstimate,
   PruneResult,
   ResolvedConfig,
   ToolResultPruneConfig,
@@ -40,8 +38,6 @@ declare module '@deepseek-ai/cordis' {
 interface SnapshotCandidate {
   readonly seq: SessionSeq
   readonly event: SessionEvent<'tool/result'>
-  readonly original: ToolResultMessage
-  readonly content: ContentBlock[]
 }
 
 /** Deterministic head/middle/tail pruning for current tool-result surface nodes. */
@@ -82,14 +78,20 @@ export class ToolResultPruner extends Service {
    * Text slicing is by Unicode code point, not UTF-16 code unit, so a retained
    * boundary cannot split a surrogate pair. Grapheme clusters may still split.
    * @param blocks - original tool-result content.
+   * @param limits - the three budgets for this call in place of the configured ones; validated like the plugin configuration.
    * @returns pruned content, or `null` when the text is within budget.
+   * @throws when `limits` is not a valid configuration.
    */
-  pruneContent(blocks: readonly ContentBlock[]): ContentBlock[] | null {
+  pruneContent(
+    blocks: readonly ContentBlock[],
+    limits?: { thresholdChars: number; headChars: number; tailChars: number },
+  ): ContentBlock[] | null {
+    const config = limits === undefined ? this.config : resolveConfig(limits)
     const totalChars = this.measureContent(blocks)
-    if (totalChars <= this.config.thresholdChars) return null
+    if (totalChars <= config.thresholdChars) return null
 
-    const removedStart = this.config.headChars
-    const removedEnd = totalChars - this.config.tailChars
+    const removedStart = config.headChars
+    const removedEnd = totalChars - config.tailChars
     const pruned: ContentBlock[] = []
     let consumed = 0
     let markerInserted = false
@@ -119,7 +121,7 @@ export class ToolResultPruner extends Service {
     if (!markerInserted) throw new Error('tool-result prune: failed to locate the removed text span')
     const charsAfter = this.measureContent(pruned)
     /* v8 ignore next -- config validation fixes the emitted head + marker + tail budget. */
-    if (charsAfter > this.config.thresholdChars || charsAfter >= totalChars) {
+    if (charsAfter > config.thresholdChars || charsAfter >= totalChars) {
       throw new Error('tool-result prune: replacement must be smaller and within threshold')
     }
     return pruned
@@ -138,9 +140,20 @@ export class ToolResultPruner extends Service {
    * earlier in the pass remain durable.
    */
   pruneSession(session: Session): PruneResult {
+    const candidates: SnapshotCandidate[] = []
+    for (const seq of [...session.surface.nodes]) {
+      // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+      const event = session.eventAt(seq)
+      /* v8 ignore next -- surface seqs are validated contiguous log references. */
+      if (event?.type === 'tool/result') candidates.push({ seq, event })
+    }
+
     const pruned: PrunedEntry[] = []
     let charsRemoved = 0
-    for (const { seq, event, original, content } of this.snapshotCandidates(session)) {
+    for (const { seq, event } of candidates) {
+      const original = session.deriveEventMessage(event) as ToolResultMessage
+      const content = this.pruneContent(original.content)
+      if (content === null) continue
       const charsBefore = this.measureContent(original.content)
       const charsAfter = this.measureContent(content)
       const message = freezeMessage<ToolResultMessage>({
@@ -172,35 +185,6 @@ export class ToolResultPruner extends Service {
       charsRemoved += charsBefore - charsAfter
     }
     return { pruned, charsRemoved }
-  }
-
-  /**
-   * Price, without appending, the replacements `pruneSession` would land now.
-   * @param session - session whose current surface is inspected.
-   * @returns one estimate per over-budget tool result, in surface order.
-   */
-  estimateSession(session: Session): PruneEstimate[] {
-    const { tokenMeter } = this.ctx
-    return this.snapshotCandidates(session).map(({ seq, original, content }) => ({
-      seq,
-      tokensFreed: tokenMeter.estimateMessage(original)
-        - tokenMeter.estimateMessage({ ...original, content }),
-    }))
-  }
-
-  /** Snapshot every current over-budget tool result with its pruned content. */
-  private snapshotCandidates(session: Session): SnapshotCandidate[] {
-    const candidates: SnapshotCandidate[] = []
-    for (const seq of [...session.surface.nodes]) {
-      // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
-      const event = session.eventAt(seq)
-      /* v8 ignore next -- surface seqs are validated contiguous log references. */
-      if (event?.type !== 'tool/result') continue
-      const original = session.deriveEventMessage(event) as ToolResultMessage
-      const content = this.pruneContent(original.content)
-      if (content !== null) candidates.push({ seq, event, original, content })
-    }
-    return candidates
   }
 }
 

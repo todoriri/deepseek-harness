@@ -116,7 +116,7 @@ function verifyingFs(aliases: ReadonlyMap<string, string>, verb: string, display
   const base: typeof fs = { ...fs }
   // A proxy keeps every other export, with its overloads, exactly as `node:fs/promises` declares it.
   return new Proxy(base, {
-    get: (target, property, receiver) => Object.hasOwn(overrides, property)
+    get: (target, property, receiver): unknown => Object.hasOwn(overrides, property)
       ? Reflect.get(overrides, property)
       : Reflect.get(target, property, receiver),
   })
@@ -267,6 +267,7 @@ async function pin<R extends FileOperationRequest>(
     case 'text':
     case 'read':
     case 'bytes':
+    case 'byteRange':
     case 'list':
       return { pinnedRequest: request, verb: 'read', display: current.display }
     case 'write': {

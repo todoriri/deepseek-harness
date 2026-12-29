@@ -4,7 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { MemorySessionDataService, createUnpublishedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { type ToolCallId , createMessage, createToolResultMessage } from '@deepseek-ai/dsh-llm'
-import type { ContentBlock, Message } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import {
   type SessionId,
   SessionSeq,
@@ -190,6 +190,18 @@ describe('ToolResultPruner content transform', () => {
     expect(result).toEqual([{ type: 'text', text: PRUNE_MARKER }])
     expect(prune.measureContent(result!)).toBe(prune.config.thresholdChars)
   })
+
+  it('applies budgets given for one call in place of the configured ones', () => {
+    const prune = service({ thresholdChars: 1_000, headChars: 100, tailChars: 100 })
+    const blocks: ContentBlock[] = [{ type: 'text', text: `${'a'.repeat(150)}${'b'.repeat(150)}` }]
+
+    expect(prune.pruneContent(blocks)).toBeNull()
+    expect(prune.pruneContent(blocks, { thresholdChars: 200, headChars: 20, tailChars: 10 }))
+      .toEqual([{ type: 'text', text: `${'a'.repeat(20)}${PRUNE_MARKER}${'b'.repeat(10)}` }])
+    expect(() => prune.pruneContent(blocks, { thresholdChars: 100, headChars: 80, tailChars: 80 }))
+      .toThrow('ToolResultPruneConfig: headChars + marker + tailChars (199) must be at most thresholdChars (100)')
+    expect(prune.config).toEqual({ thresholdChars: 1_000, headChars: 100, tailChars: 100 })
+  })
 })
 
 describe('ToolResultPruner session transaction', () => {
@@ -277,31 +289,6 @@ describe('ToolResultPruner session transaction', () => {
       first.pruned.reduce((sum, entry) => sum + entry.charsBefore - entry.charsAfter, 0),
     )
     expect(second).toEqual({ pruned: [], charsRemoved: 0 })
-  })
-
-  it('estimates the pending replacements without appending', async () => {
-    const ctx = serviceContext()
-    const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('estimate') })
-    const aSeq = appendToolStep(session, 1, 'a', [{ type: 'text', text: 'A'.repeat(100) }])
-    appendToolStep(session, 2, 'b', [{ type: 'text', text: 'short' }])
-    const cSeq = appendToolStep(session, 3, 'c', [{ type: 'text', text: 'C'.repeat(80) }])
-    session.append('turn/start', {
-      turn: 4,
-    })
-    const prune = service(SMALL, ctx)
-    const logLength = session.seq
-    const before = session.deriveMessages()
-
-    const estimates = prune.estimateSession(session)
-    expect(session.seq).toBe(logLength)
-    expect(estimates.map(estimate => estimate.seq)).toEqual([aSeq, cSeq])
-
-    prune.pruneSession(session)
-    const price = (messages: readonly Message[]): number => messages
-      .reduce((sum, message) => sum + METER.estimateMessage(message), 0)
-    expect(estimates.reduce((sum, estimate) => sum + estimate.tokensFreed, 0))
-      .toBe(price(before) - price(session.deriveMessages()))
-    expect(prune.estimateSession(session)).toEqual([])
   })
 
   it('replays to the identical pruned model messages', async () => {

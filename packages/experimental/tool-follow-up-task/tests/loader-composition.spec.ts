@@ -15,7 +15,7 @@ import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { MemorySessionDataService, checkpointRowsOf, createLiveSession, unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, checkpointRowsOf, createLiveSession, registerTestAgent, unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -149,6 +149,7 @@ async function createAgent(ctx: Context): Promise<Agent> {
     inbox: unsupportedInbox(),
     status: 'idle',
     ctx: scope.ctx,
+    wake: () => {},
     send: () => {},
     followup: () => {},
     steer: () => {},
@@ -157,7 +158,7 @@ async function createAgent(ctx: Context): Promise<Agent> {
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 

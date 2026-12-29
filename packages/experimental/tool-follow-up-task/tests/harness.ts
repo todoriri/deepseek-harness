@@ -8,7 +8,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Fiber } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent'
-import { MemorySessionDataService, createLiveSession, unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createLiveSession, registerTestAgent, unsupportedInbox, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { Scope } from '@deepseek-ai/dsh-scope'
@@ -62,6 +62,7 @@ async function stubAgent(ctx: Context, session: Session, options: AgentOptions):
     inbox: unsupportedInbox(),
     status: 'idle',
     get ctx() { return scope.ctx },
+    wake: () => {},
     send: () => {},
     followup: () => {},
     steer: () => ({ outcome: Promise.resolve({ status: 'rejected' as const }) }),
@@ -71,7 +72,7 @@ async function stubAgent(ctx: Context, session: Session, options: AgentOptions):
     whenIdle: () => Promise.resolve(),
   }
   await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, value) }, { inject: ['tools'] }))
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 

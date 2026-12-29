@@ -4,7 +4,9 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createToolResultMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { createToolResultMessage } from '@deepseek-ai/dsh-llm/message'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import type { SessionEvent } from '@deepseek-ai/dsh-session/types'
 import type {
@@ -25,7 +27,7 @@ const LOCATION: ConversationLocation = { kind: 'unresolved' }
 function suggestedMeta() {
   return {
     type: 'follow-up-task.suggested' as const,
-    taskId: ToolCallId('call-1'),
+    taskId: brandString<ToolCallId>('call-1'),
     sessionId: SessionId('session-1'),
     title: 'Title',
     summary: 'Summary.',
@@ -35,7 +37,7 @@ function suggestedMeta() {
 
 /** One complete dismissal record. */
 function dismissedMeta() {
-  return { type: 'follow-up-task.dismissed' as const, taskId: ToolCallId('call-1') }
+  return { type: 'follow-up-task.dismissed' as const, taskId: brandString<ToolCallId>('call-1') }
 }
 
 /** One settled native tool result carrying optional presentation metadata. */
@@ -48,7 +50,7 @@ function resultEvent(seq: number, meta?: JsonValue): SessionEvent<'tool/result'>
       turn: 1,
       step: 1,
       message: createToolResultMessage({
-        callId: ToolCallId('call-1'),
+        callId: brandString<ToolCallId>('call-1'),
         content: [{ type: 'text', text: 'ok' }],
         isError: false,
       }),

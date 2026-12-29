@@ -88,6 +88,17 @@ describe.runIf(FD_PINNING_AVAILABLE)('descriptor-verified reads', () => {
     await expect(fs.readText(target)).rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
   })
 
+  it('serves the shared byte-window operation from a verified open and refuses a swapped symlink', async () => {
+    const path = join(dir, 'window')
+    await writeFile(path, 'DECOY\n')
+    const request = { op: 'byteRange', path, display: path, offset: 1, length: 3 } as const
+    expect(Buffer.from(await pinnedFileOperation(request)).toString()).toBe('ECO')
+    await writeFile(join(outside, 'g'), 'SECRET\n')
+    await rm(path)
+    await symlink(join(outside, 'g'), path)
+    await expect(pinnedFileOperation(request)).rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
+  })
+
   it('serves every read method from the verified descriptor on a stable path', async () => {
     const path = join(dir, 'stable.txt')
     await writeFile(path, 'stable\n')
@@ -95,7 +106,7 @@ describe.runIf(FD_PINNING_AVAILABLE)('descriptor-verified reads', () => {
     expect(await fs.readText(target)).toBe('stable\n')
     const stream = await fs.streamText(target)
     const chunks: string[] = []
-    for await (const chunk of stream) chunks.push(String(chunk))
+    for await (const chunk of stream) chunks.push(chunk)
     expect(chunks.join('')).toBe('stable\n')
     expect(Buffer.from(await fs.readBytes(target, undefined, 64)).toString()).toBe('stable\n')
     expect(Buffer.from(await fs.readByteRange(target, { offset: 0, length: 6 })).toString()).toBe('stable')

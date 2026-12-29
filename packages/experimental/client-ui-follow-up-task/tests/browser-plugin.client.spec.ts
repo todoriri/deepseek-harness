@@ -12,7 +12,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
-  WorkspaceId, WorkspaceSnapshot, WorkspaceView,
+  EnvironmentId, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { EMPTY_CHAT_SNAPSHOT, type ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import { ConversationEventRegistry } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -55,6 +55,7 @@ function sessionSummary(id: SessionId): SessionSummary {
 function workspace(workspaceId: WorkspaceId, sessionIds: readonly SessionId[]): WorkspaceView {
   return {
     workspaceId,
+    defaultEnvironmentId: `env-${workspaceId}` as EnvironmentId,
     path: `/w/${workspaceId}`,
     title: workspaceId,
     sessionIds,

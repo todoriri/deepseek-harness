@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { MemorySessionDataService, checkpointRowsOf, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, checkpointRowsOf, createLiveSession, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId, createToolResultMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
@@ -54,7 +54,7 @@ let sessionCount = 0
 /** Create a Session with an idle root Agent. */
 async function rootSession(ctx: Context): Promise<Session> {
   const session = await createLiveSession(ctx, { id: SessionId(`follow-up-task-root-${String(sessionCount++)}`) })
-  await ctx.agents.register({ id: session.id, options: {}, session, status: 'idle', ctx } as Agent)
+  await registerTestAgent(ctx, { id: session.id, options: {}, session, status: 'idle', ctx } as Agent)
   return session
 }
 
